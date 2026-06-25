@@ -70,10 +70,15 @@ export async function enableAudio(): Promise<void> {
   enabled = true;
 }
 
-export function announceCalling(nomorAntrian: string, nomorLoket: number | null): void {
+export function announceCalling(
+  nomorAntrian: string,
+  nomorLoket: number | null,
+  opts?: { recall?: boolean }
+): void {
   if (!enabled) return;
   const sequence: string[] = [
     CLIP.intro,
+    ...(opts?.recall ? [CLIP.ulang] : []),
     CLIP.perhatian,
     ...spell(nomorAntrian),
     CLIP.menujuLoket,

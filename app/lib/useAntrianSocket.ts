@@ -9,7 +9,7 @@ const WS_URL = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8082/ws/antrian
 export type ConnStatus = "connecting" | "live" | "reconnecting" | "offline";
 
 interface WsEvent {
-  type: "ANTRIAN_CREATED" | "ANTRIAN_UPDATED" | "ANTRIAN_CALLING" | "ANTRIAN_DELETED";
+  type: "ANTRIAN_CREATED" | "ANTRIAN_UPDATED" | "ANTRIAN_CALLING" | "ANTRIAN_RECALL" | "ANTRIAN_DELETED";
   antrian: Partial<AntrianItem> & { id: number };
 }
 
@@ -47,6 +47,8 @@ export function useAntrianSocket() {
       });
       if (evt.type === "ANTRIAN_CALLING") {
         announceCalling(incoming.nomorAntrian, incoming.nomorLoket ?? null);
+      } else if (evt.type === "ANTRIAN_RECALL") {
+        announceCalling(incoming.nomorAntrian, incoming.nomorLoket ?? null, { recall: true });
       }
     };
 
