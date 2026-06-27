@@ -63,6 +63,7 @@ function ConnBadge({ status }: { status: ConnStatus }) {
 
 // ─── Display ──────────────────────────────────────────────────────────────
 function Display() {
+  const router = useRouter();
   const { items, status, cabangNama } = useAntrianSocket();
   const [now, setNow] = useState(() => new Date());
   const [audioOn, setAudioOn] = useState(() => isAudioEnabled());
@@ -71,6 +72,23 @@ function Display() {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
+
+  // Keep-alive: refresh access token tiap 20 menit (< umur 30 menit) agar layar
+  // kiosk tetap login berhari-hari tanpa terlempar ke /login.
+  useEffect(() => {
+    const t = setInterval(() => {
+      authApi.refresh().catch(() => {});
+    }, 20 * 60 * 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      await authApi.logout();
+    } finally {
+      router.replace("/login");
+    }
+  };
 
   // Loket yang dipakai hari ini (punya nomorLoket)
   const loketNumbers = useMemo(() => {
@@ -135,6 +153,12 @@ function Display() {
           <div className="rounded-2xl bg-white px-4 py-2 font-mono text-2xl font-bold tabular-nums text-indigo-600 shadow-sm ring-1 ring-slate-200 lg:text-3xl">
             {jam}
           </div>
+          <button
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-medium text-red-500 ring-1 ring-slate-200 shadow-sm transition-colors hover:bg-red-50"
+          >
+            🚪 Keluar
+          </button>
         </div>
       </header>
 

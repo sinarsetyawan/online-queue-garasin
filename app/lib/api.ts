@@ -19,24 +19,70 @@ function getCookie(name: string): string | null {
   return match ? decodeURIComponent(match[2]) : null;
 }
 
+// ── Silent refresh ─────────────────────────────────────────────────────────
+// Saat access token (HttpOnly cookie) kedaluwarsa, request akan 401. Kita coba
+// refresh sekali via /auth/refresh (refresh token 7 hari), lalu ulang request.
+// Pola disederhanakan dari ui-bengkel/src/lib/api.ts.
+let isRefreshing = false;
+let refreshPromise: Promise<boolean> | null = null;
+
+function buildHeaders(method: string, hasBody: boolean): Record<string, string> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (hasBody) headers["Content-Type"] = "application/json";
+  if (method !== "GET") {
+    const xsrf = getCookie("XSRF-TOKEN");
+    if (xsrf) headers["X-XSRF-TOKEN"] = xsrf;
+  }
+  return headers;
+}
+
+async function refreshAccessToken(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+      headers: buildHeaders("POST", false),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 async function request<T = unknown>(
   method: string,
   endpoint: string,
   body?: unknown
 ): Promise<ApiResponse<T>> {
-  const headers: Record<string, string> = { Accept: "application/json" };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (method !== "GET") {
-    const xsrf = getCookie("XSRF-TOKEN");
-    if (xsrf) headers["X-XSRF-TOKEN"] = xsrf;
-  }
+  const makeRequest = () =>
+    fetch(`${API_BASE_URL}${endpoint}`, {
+      method,
+      credentials: "include",
+      headers: buildHeaders(method, body !== undefined),
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
 
-  const res = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method,
-    credentials: "include",
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let res = await makeRequest();
+
+  // 401 → coba silent refresh sekali (dedupe), lalu retry request asli.
+  if (res.status === 401 && endpoint !== "/auth/refresh") {
+    let refreshed: boolean;
+    if (isRefreshing && refreshPromise) {
+      refreshed = await refreshPromise;
+    } else {
+      isRefreshing = true;
+      refreshPromise = refreshAccessToken();
+      refreshed = await refreshPromise;
+      isRefreshing = false;
+      refreshPromise = null;
+    }
+    if (refreshed) {
+      res = await makeRequest();
+    } else if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
+      // Refresh gagal → sesi benar-benar habis → kembali ke login.
+      window.location.href = "/login";
+    }
+  }
 
   let json: ApiResponse<T>;
   try {
@@ -71,6 +117,7 @@ export const authApi = {
   wsToken: () => request<{ token: string }>("GET", "/auth/ws-token"),
   me: () => request("GET", "/auth/me"),
   logout: () => request("POST", "/auth/logout"),
+  refresh: () => request("POST", "/auth/refresh"),
 };
 
 export const antrianApi = {
