@@ -83,8 +83,12 @@ function Display() {
   }, []);
 
   const handleLogout = async () => {
+    // Sesi mungkin sudah kedaluwarsa (kiosk dibiarkan berhari-hari) → logout
+    // bisa 401. Abaikan error apa pun; yang penting kembali ke halaman login.
     try {
       await authApi.logout();
+    } catch {
+      /* abaikan — tetap arahkan ke login */
     } finally {
       router.replace("/login");
     }
