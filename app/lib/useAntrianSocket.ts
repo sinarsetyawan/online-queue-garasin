@@ -117,6 +117,19 @@ export function useAntrianSocket() {
       }
     };
 
+    // Nama cabang diambil dari profil user (selalu ada), bukan dari item antrian
+    // — agar judul tetap tampil walau belum ada antrian hari ini.
+    authApi
+      .me()
+      .then((res) => {
+        if (stopped) return;
+        const nama = res.data?.namaCabang ?? res.data?.namaPerusahaan ?? null;
+        if (nama) setCabangNama(nama);
+      })
+      .catch(() => {
+        /* fallback: nama akan diisi dari item antrian bila ada */
+      });
+
     seed();
     connect();
 

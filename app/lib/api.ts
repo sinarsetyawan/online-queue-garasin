@@ -115,7 +115,11 @@ export const authApi = {
   login: (email: string, password: string) =>
     request("POST", "/auth/login", { email, password }),
   wsToken: () => request<{ token: string }>("GET", "/auth/ws-token"),
-  me: () => request("GET", "/auth/me"),
+  me: () =>
+    request<{ namaCabang: string | null; namaPerusahaan: string | null }>(
+      "GET",
+      "/auth/me"
+    ),
   logout: () => request("POST", "/auth/logout"),
   refresh: () => request("POST", "/auth/refresh"),
 };
