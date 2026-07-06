@@ -21,7 +21,18 @@ export default function Page() {
     let active = true;
     authApi
       .me()
-      .then(() => active && setAuthed(true))
+      .then((res) => {
+        if (!active) return;
+        // Sesi ada tapi gate 2FA belum lolos (mfa=false) → /auth/me memang exempt,
+        // tapi /auth/ws-token & /antrian akan kena 403. Balikkan ke login agar
+        // user menyelesaikan verifikasi TOTP dulu, bukan masuk ke socket yang gagal.
+        if (res.data?.totpEnabled && !res.data?.mfaVerified) {
+          setAuthed(false);
+          router.replace("/login");
+          return;
+        }
+        setAuthed(true);
+      })
       .catch(() => {
         if (active) {
           setAuthed(false);

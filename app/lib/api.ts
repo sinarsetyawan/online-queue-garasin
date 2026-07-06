@@ -114,12 +114,15 @@ export interface AntrianItem {
 export const authApi = {
   login: (email: string, password: string) =>
     request("POST", "/auth/login", { email, password }),
+  totpVerify: (code: string) => request("POST", "/auth/totp/verify", { code }),
   wsToken: () => request<{ token: string }>("GET", "/auth/ws-token"),
   me: () =>
-    request<{ namaCabang: string | null; namaPerusahaan: string | null }>(
-      "GET",
-      "/auth/me"
-    ),
+    request<{
+      namaCabang: string | null;
+      namaPerusahaan: string | null;
+      totpEnabled?: boolean;
+      mfaVerified?: boolean;
+    }>("GET", "/auth/me"),
   logout: () => request("POST", "/auth/logout"),
   refresh: () => request("POST", "/auth/refresh"),
 };
