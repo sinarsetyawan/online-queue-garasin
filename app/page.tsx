@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authApi, type AntrianItem } from "./lib/api";
 import { useAntrianSocket, type ConnStatus } from "./lib/useAntrianSocket";
-import { enableAudio, isAudioEnabled } from "./lib/announcer";
+import { enableAudio, isAudioEnabled, onAudioStateChange } from "./lib/announcer";
 
 const SERVING = new Set(["CALLING", "ON_PROGRESS"]);
 
@@ -82,6 +82,12 @@ function Display() {
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
+  }, []);
+
+  // Munculkan lagi tombol "Aktifkan Suara" kalau iOS diam-diam mencabut izin
+  // autoplay (mis. setelah tab lama di-background).
+  useEffect(() => {
+    return onAudioStateChange(setAudioOn);
   }, []);
 
   // Keep-alive: refresh access token tiap 20 menit (< umur 30 menit) agar layar

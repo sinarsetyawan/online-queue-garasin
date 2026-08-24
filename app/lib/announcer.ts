@@ -14,6 +14,27 @@ const CLIP = {
 let enabled = false;
 const cache = new Map<string, HTMLAudioElement>();
 
+// Batas waktu satu klip sebelum dianggap macet (umum terjadi di iOS Safari saat
+// interupsi sesi audio OS / tab di-background) — mencegah chain macet permanen.
+const CLIP_TIMEOUT_MS = 8000;
+
+type Listener = (enabled: boolean) => void;
+const listeners = new Set<Listener>();
+
+function setEnabled(v: boolean) {
+  if (enabled === v) return;
+  enabled = v;
+  listeners.forEach((l) => l(v));
+}
+
+// Dipakai UI untuk tahu kapan status enabled berubah (mis. iOS mencabut izin
+// autoplay setelah tab lama di-background) agar tombol "Aktifkan Suara" bisa
+// dimunculkan lagi otomatis.
+export function onAudioStateChange(cb: Listener): () => void {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+
 function getAudio(file: string): HTMLAudioElement {
   let a = cache.get(file);
   if (!a) {
@@ -28,14 +49,24 @@ function playOne(file: string): Promise<void> {
   return new Promise((resolve) => {
     const a = getAudio(file);
     a.currentTime = 0;
-    const done = () => {
-      a.removeEventListener("ended", done);
-      a.removeEventListener("error", done);
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      a.removeEventListener("ended", finish);
+      a.removeEventListener("error", finish);
       resolve();
     };
-    a.addEventListener("ended", done);
-    a.addEventListener("error", done);
-    a.play().catch(() => done());
+    const timer = setTimeout(finish, CLIP_TIMEOUT_MS);
+    a.addEventListener("ended", finish);
+    a.addEventListener("error", finish);
+    a.play().catch((err) => {
+      // iOS mencabut izin autoplay / interupsi sesi audio OS — perlu gesture
+      // user baru lagi, jadi arm-kan ulang tombol "Aktifkan Suara".
+      if (err?.name === "NotAllowedError" || err?.name === "AbortError") setEnabled(false);
+      finish();
+    });
   });
 }
 
@@ -67,7 +98,7 @@ export async function enableAudio(): Promise<void> {
   } catch {
     /* ignore */
   }
-  enabled = true;
+  setEnabled(true);
 }
 
 export function announceCalling(

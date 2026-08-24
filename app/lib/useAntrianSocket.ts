@@ -130,12 +130,28 @@ export function useAntrianSocket() {
         /* fallback: nama akan diisi dari item antrian bila ada */
       });
 
+    // iOS Safari menyuspend WS lebih agresif saat tab di-background; begitu
+    // tab kembali aktif, coba reconnect seketika alih-alih menunggu backoff.
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible" && (!ws || ws.readyState !== WebSocket.OPEN)) {
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        attempt = 0;
+        seed();
+        connect();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
     seed();
     connect();
 
     return () => {
       stopped = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
+      document.removeEventListener("visibilitychange", handleVisibility);
       ws?.close();
     };
   }, []);
